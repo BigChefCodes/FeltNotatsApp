@@ -1,0 +1,972 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#1a2a1a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Feltnotat" />
+  <title>Feltnotat</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Courier+Prime:ital,wght@0,400;0,700;1,400&family=Oswald:wght@300;400;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #111a10;
+      --surface: #1c2b1a;
+      --surface2: #243322;
+      --border: #2e4a2a;
+      --accent: #7ec850;
+      --accent2: #a8e878;
+      --text: #d8f0c8;
+      --text-muted: #7a9a6a;
+      --danger: #e05050;
+      --tag-bg: #1a3a10;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      font-family: 'Courier Prime', monospace;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
+    }
+
+    /* Subtle noise texture overlay */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: var(--bg);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 16px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .logo {
+      font-family: 'Oswald', sans-serif;
+      font-weight: 600;
+      font-size: 1.3rem;
+      color: var(--accent);
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+    }
+
+    .logo span {
+      color: var(--text-muted);
+      font-weight: 300;
+    }
+
+    .header-meta {
+      font-size: 0.65rem;
+      color: var(--text-muted);
+      text-align: right;
+      line-height: 1.4;
+    }
+
+    /* Tab bar */
+    .tabs {
+      display: flex;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 57px;
+      z-index: 99;
+    }
+
+    .tab {
+      flex: 1;
+      padding: 10px 0;
+      text-align: center;
+      font-family: 'Oswald', sans-serif;
+      font-size: 0.75rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+      transition: all 0.2s;
+    }
+
+    .tab.active {
+      color: var(--accent);
+      border-bottom-color: var(--accent);
+    }
+
+    /* Views */
+    .view { display: none; flex: 1; flex-direction: column; }
+    .view.active { display: flex; }
+
+    /* ---- COMPOSE VIEW ---- */
+    #view-compose {
+      padding: 16px;
+      gap: 12px;
+    }
+
+    .session-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 0.72rem;
+      color: var(--text-muted);
+    }
+
+    .session-dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: var(--accent);
+      flex-shrink: 0;
+      box-shadow: 0 0 6px var(--accent);
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.4; }
+    }
+
+    @keyframes slideUp {
+      from { transform: translateY(100%); }
+      to { transform: translateY(0); }
+    }
+
+    .session-name-input {
+      background: none;
+      border: none;
+      color: var(--text);
+      font-family: 'Courier Prime', monospace;
+      font-size: 0.72rem;
+      flex: 1;
+      outline: none;
+    }
+
+    .session-name-input::placeholder { color: var(--text-muted); }
+
+    .tag-row {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .tag-btn {
+      padding: 4px 10px;
+      border: 1px solid var(--border);
+      border-radius: 3px;
+      background: var(--tag-bg);
+      color: var(--text-muted);
+      font-family: 'Courier Prime', monospace;
+      font-size: 0.68rem;
+      cursor: pointer;
+      transition: all 0.15s;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    .tag-btn.selected, .tag-btn:active {
+      background: var(--accent);
+      color: var(--bg);
+      border-color: var(--accent);
+    }
+
+    textarea {
+      width: 100%;
+      min-height: 160px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text);
+      font-family: 'Courier Prime', monospace;
+      font-size: 1rem;
+      line-height: 1.6;
+      padding: 14px;
+      resize: vertical;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    textarea:focus { border-color: var(--accent); }
+    textarea::placeholder { color: var(--text-muted); }
+
+    .compose-actions {
+      display: flex;
+      gap: 10px;
+    }
+
+    .btn-primary {
+      flex: 1;
+      padding: 14px;
+      background: var(--accent);
+      color: var(--bg);
+      border: none;
+      border-radius: 6px;
+      font-family: 'Oswald', sans-serif;
+      font-size: 0.9rem;
+      font-weight: 600;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: all 0.15s;
+      active: transform scale(0.98);
+    }
+
+    .btn-primary:active { transform: scale(0.97); opacity: 0.9; }
+
+    .btn-secondary {
+      padding: 14px 16px;
+      background: var(--surface);
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-family: 'Oswald', sans-serif;
+      font-size: 0.9rem;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .btn-secondary:active { opacity: 0.7; }
+
+    /* GPS widget */
+    .gps-widget {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 0.7rem;
+      color: var(--text-muted);
+      cursor: pointer;
+    }
+
+    .gps-icon { font-size: 1rem; }
+    .gps-coords { flex: 1; font-family: 'Courier Prime', monospace; }
+
+    /* ---- TIMELINE VIEW ---- */
+    #view-timeline {
+      padding: 0;
+    }
+
+    .timeline-header {
+      padding: 12px 16px 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .timeline-filter {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding: 10px 16px;
+      scrollbar-width: none;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .timeline-filter::-webkit-scrollbar { display: none; }
+
+    .filter-chip {
+      flex-shrink: 0;
+      padding: 4px 10px;
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      background: none;
+      color: var(--text-muted);
+      font-family: 'Courier Prime', monospace;
+      font-size: 0.68rem;
+      cursor: pointer;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      transition: all 0.15s;
+    }
+
+    .filter-chip.active {
+      background: var(--accent);
+      color: var(--bg);
+      border-color: var(--accent);
+    }
+
+    .timeline-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+    }
+
+    .entry {
+      position: relative;
+      padding: 0 0 20px 28px;
+      animation: fadeIn 0.3s ease;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Timeline line */
+    .entry::before {
+      content: '';
+      position: absolute;
+      left: 9px;
+      top: 18px;
+      bottom: 0;
+      width: 1px;
+      background: var(--border);
+    }
+
+    .entry:last-child::before { display: none; }
+
+    /* Timeline dot */
+    .entry::after {
+      content: '';
+      position: absolute;
+      left: 5px;
+      top: 6px;
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--accent);
+      border: 2px solid var(--bg);
+      box-shadow: 0 0 0 1px var(--accent);
+    }
+
+    .entry-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 10px 12px;
+      transition: border-color 0.2s;
+    }
+
+    .entry-card:active { border-color: var(--accent); }
+
+    .entry-meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
+      flex-wrap: wrap;
+    }
+
+    .entry-time {
+      font-family: 'Oswald', sans-serif;
+      font-size: 0.75rem;
+      color: var(--accent);
+      letter-spacing: 0.05em;
+    }
+
+    .entry-date {
+      font-size: 0.65rem;
+      color: var(--text-muted);
+    }
+
+    .entry-tag {
+      padding: 1px 7px;
+      background: var(--tag-bg);
+      border: 1px solid var(--border);
+      border-radius: 3px;
+      font-size: 0.6rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    .entry-session {
+      font-size: 0.62rem;
+      color: var(--text-muted);
+      font-style: italic;
+      margin-left: auto;
+    }
+
+    .entry-text {
+      font-size: 0.92rem;
+      line-height: 1.55;
+      color: var(--text);
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .entry-gps {
+      margin-top: 6px;
+      font-size: 0.62rem;
+      color: var(--text-muted);
+    }
+
+    .entry-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .entry-del {
+      font-size: 0.65rem;
+      color: var(--danger);
+      background: none;
+      border: none;
+      cursor: pointer;
+      padding: 2px 0;
+      font-family: 'Courier Prime', monospace;
+      opacity: 0.6;
+    }
+
+    .entry-del:active { opacity: 1; }
+
+    .empty-state {
+      text-align: center;
+      padding: 60px 20px;
+      color: var(--text-muted);
+    }
+
+    .empty-state .icon { font-size: 3rem; margin-bottom: 12px; opacity: 0.4; }
+    .empty-state p { font-size: 0.85rem; line-height: 1.6; }
+
+    /* ---- EXPORT VIEW ---- */
+    #view-export {
+      padding: 16px;
+      gap: 12px;
+    }
+
+    .export-section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 14px;
+    }
+
+    .export-section h3 {
+      font-family: 'Oswald', sans-serif;
+      font-size: 0.8rem;
+      letter-spacing: 0.1em;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      margin-bottom: 10px;
+    }
+
+    .stat-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 4px 0;
+      font-size: 0.8rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .stat-row:last-child { border-bottom: none; }
+    .stat-val { color: var(--accent); font-weight: 700; }
+
+    .export-preview {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 10px;
+      font-size: 0.7rem;
+      color: var(--text-muted);
+      max-height: 150px;
+      overflow-y: auto;
+      white-space: pre;
+      font-family: 'Courier Prime', monospace;
+      line-height: 1.5;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(80px);
+      background: var(--accent);
+      color: var(--bg);
+      padding: 10px 20px;
+      border-radius: 4px;
+      font-family: 'Oswald', sans-serif;
+      font-size: 0.8rem;
+      letter-spacing: 0.08em;
+      z-index: 999;
+      transition: transform 0.3s ease;
+      white-space: nowrap;
+    }
+
+    .toast.show { transform: translateX(-50%) translateY(0); }
+
+    /* Date group header */
+    .date-group-header {
+      font-family: 'Oswald', sans-serif;
+      font-size: 0.7rem;
+      letter-spacing: 0.12em;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      padding: 8px 0 4px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 8px;
+    }
+
+    .count-badge {
+      display: inline-block;
+      background: var(--surface2);
+      color: var(--accent);
+      font-family: 'Oswald', sans-serif;
+      font-size: 0.65rem;
+      padding: 1px 6px;
+      border-radius: 10px;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">Felt<span>notat</span></div>
+  <div class="header-meta" id="header-clock">
+    <span id="clock-time">--:--</span><br/>
+    <span id="clock-date">---</span>
+  </div>
+</header>
+
+<div class="tabs">
+  <div class="tab active" data-view="compose" onclick="switchTab('compose')">✏️ Skriv</div>
+  <div class="tab" data-view="timeline" onclick="switchTab('timeline')">📋 Tidslinje</div>
+  <div class="tab" data-view="export" onclick="switchTab('export')">📤 Eksport</div>
+</div>
+
+<!-- COMPOSE -->
+<div class="view active" id="view-compose">
+  <div class="session-bar">
+    <div class="session-dot"></div>
+    <input class="session-name-input" id="session-input" placeholder="Session / lokalitet..." maxlength="60" />
+  </div>
+
+  <div class="tag-row" id="tag-row">
+    <button class="tag-btn selected" data-tag="Observation" onclick="selectTag(this)">Observation</button>
+    <button class="tag-btn" data-tag="Måling" onclick="selectTag(this)">Måling</button>
+    <button class="tag-btn" data-tag="Foto" onclick="selectTag(this)">Foto</button>
+    <button class="tag-btn" data-tag="Hændelse" onclick="selectTag(this)">Hændelse</button>
+    <button class="tag-btn" data-tag="Note" onclick="selectTag(this)">Note</button>
+    <button class="tag-btn" data-tag="Advarsel" onclick="selectTag(this)">Advarsel</button>
+  </div>
+
+  <div class="gps-widget" onclick="getGPS()">
+    <span class="gps-icon">📍</span>
+    <span class="gps-coords" id="gps-display">Tryk for GPS-koordinater</span>
+  </div>
+
+  <textarea id="note-input" placeholder="Skriv din feltobservation her...&#10;&#10;Hvad ser du? Hvad sker der?"></textarea>
+
+  <div class="compose-actions">
+    <button class="btn-primary" onclick="saveEntry()">💾 GEM NOTAT</button>
+    <button class="btn-secondary" onclick="clearCompose()">✕</button>
+  </div>
+</div>
+
+<!-- TIMELINE -->
+<div class="view" id="view-timeline">
+  <div class="timeline-header">
+    <span style="font-family:'Oswald',sans-serif;font-size:0.8rem;letter-spacing:0.1em;text-transform:uppercase;color:var(--text-muted)">
+      Tidslinje
+    </span>
+    <span class="count-badge" id="entry-count">0 noter</span>
+  </div>
+  <div class="timeline-filter" id="filter-bar">
+    <button class="filter-chip active" data-filter="Alle" onclick="setFilter(this, 'Alle')">Alle</button>
+    <button class="filter-chip" data-filter="Observation" onclick="setFilter(this, 'Observation')">Observation</button>
+    <button class="filter-chip" data-filter="Måling" onclick="setFilter(this, 'Måling')">Måling</button>
+    <button class="filter-chip" data-filter="Foto" onclick="setFilter(this, 'Foto')">Foto</button>
+    <button class="filter-chip" data-filter="Hændelse" onclick="setFilter(this, 'Hændelse')">Hændelse</button>
+    <button class="filter-chip" data-filter="Note" onclick="setFilter(this, 'Note')">Note</button>
+    <button class="filter-chip" data-filter="Advarsel" onclick="setFilter(this, 'Advarsel')">Advarsel</button>
+  </div>
+  <div class="timeline-list" id="timeline-list">
+    <div class="empty-state">
+      <div class="icon">🔬</div>
+      <p>Ingen noter endnu.<br/>Gå til <strong>Skriv</strong> for at tilføje din første observation.</p>
+    </div>
+  </div>
+</div>
+
+<!-- EXPORT -->
+<div class="view" id="view-export">
+  <div class="export-section">
+    <h3>📊 Statistik</h3>
+    <div id="stats-content">
+      <div class="stat-row"><span>Antal noter</span><span class="stat-val" id="stat-count">0</span></div>
+      <div class="stat-row"><span>Første notat</span><span class="stat-val" id="stat-first">—</span></div>
+      <div class="stat-row"><span>Seneste notat</span><span class="stat-val" id="stat-last">—</span></div>
+      <div class="stat-row"><span>Sessioner</span><span class="stat-val" id="stat-sessions">0</span></div>
+    </div>
+  </div>
+
+  <div class="export-section">
+    <h3>👁 Forhåndsvisning (TXT)</h3>
+    <pre class="export-preview" id="export-preview">Ingen data endnu...</pre>
+  </div>
+
+  <button class="btn-primary" onclick="exportTXT()">📄 Download som TXT</button>
+  <button class="btn-primary" style="background:var(--surface2);color:var(--accent);border:1px solid var(--border);" onclick="exportCSV()">📊 Download som CSV</button>
+  <button class="btn-primary" style="background:var(--surface2);color:var(--accent2);border:1px solid var(--border);" onclick="openEmailModal()">✉️ Send som e-mail</button>
+  <button class="btn-secondary" style="color:var(--danger);border-color:var(--danger);" onclick="clearAll()">🗑 Slet alle noter</button>
+</div>
+
+<!-- EMAIL MODAL -->
+<div id="email-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.75);z-index:500;align-items:flex-end;justify-content:center;">
+  <div style="background:var(--surface);border:1px solid var(--border);border-radius:12px 12px 0 0;padding:20px 16px 32px;width:100%;max-width:480px;animation:slideUp 0.25s ease;">
+    <div style="font-family:'Oswald',sans-serif;font-size:0.85rem;letter-spacing:0.1em;text-transform:uppercase;color:var(--text-muted);margin-bottom:14px;">
+      ✉️ Send feltnotat som e-mail
+    </div>
+
+    <label style="font-size:0.72rem;color:var(--text-muted);display:block;margin-bottom:4px;">Modtagerens e-mail</label>
+    <input id="email-to" type="email" placeholder="navn@eksempel.dk"
+      style="width:100%;background:var(--bg);border:1px solid var(--border);border-radius:6px;color:var(--text);font-family:'Courier Prime',monospace;font-size:0.9rem;padding:10px 12px;outline:none;margin-bottom:12px;" />
+
+    <label style="font-size:0.72rem;color:var(--text-muted);display:block;margin-bottom:4px;">Emne</label>
+    <input id="email-subject" type="text"
+      style="width:100%;background:var(--bg);border:1px solid var(--border);border-radius:6px;color:var(--text);font-family:'Courier Prime',monospace;font-size:0.9rem;padding:10px 12px;outline:none;margin-bottom:12px;" />
+
+    <label style="font-size:0.72rem;color:var(--text-muted);display:block;margin-bottom:4px;">Format</label>
+    <div style="display:flex;gap:8px;margin-bottom:16px;">
+      <button class="fmt-btn selected" data-fmt="txt" onclick="selectFmt(this)" style="flex:1;padding:8px;background:var(--accent);color:var(--bg);border:1px solid var(--accent);border-radius:4px;font-family:'Oswald',sans-serif;font-size:0.75rem;letter-spacing:0.08em;cursor:pointer;">TXT (brødtekst)</button>
+      <button class="fmt-btn" data-fmt="csv" onclick="selectFmt(this)" style="flex:1;padding:8px;background:var(--tag-bg);color:var(--text-muted);border:1px solid var(--border);border-radius:4px;font-family:'Oswald',sans-serif;font-size:0.75rem;letter-spacing:0.08em;cursor:pointer;">CSV (tabel)</button>
+    </div>
+
+    <div style="font-size:0.65rem;color:var(--text-muted);margin-bottom:16px;line-height:1.5;padding:8px;background:var(--bg);border-radius:4px;border:1px solid var(--border);">
+      ℹ️ Notaterne indsættes direkte i e-mailens brødtekst (TXT) eller som vedhæftet tabel (CSV). Din mail-app åbner automatisk.
+    </div>
+
+    <div style="display:flex;gap:10px;">
+      <button class="btn-primary" onclick="sendEmail()" style="flex:1;">📨 Åbn mail-app</button>
+      <button class="btn-secondary" onclick="closeEmailModal()">Annuller</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  // ---- State ----
+  let entries = JSON.parse(localStorage.getItem('feltnotat_entries') || '[]');
+  let currentTag = 'Observation';
+  let currentGPS = null;
+  let currentFilter = 'Alle';
+
+  // ---- Clock ----
+  function updateClock() {
+    const now = new Date();
+    const t = now.toLocaleTimeString('da-DK', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    const d = now.toLocaleDateString('da-DK', { weekday: 'short', day: 'numeric', month: 'short' });
+    document.getElementById('clock-time').textContent = t;
+    document.getElementById('clock-date').textContent = d;
+  }
+  setInterval(updateClock, 1000);
+  updateClock();
+
+  // ---- Tabs ----
+  function switchTab(view) {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+    document.querySelector(`[data-view="${view}"]`).classList.add('active');
+    document.getElementById(`view-${view}`).classList.add('active');
+    if (view === 'timeline') renderTimeline();
+    if (view === 'export') renderExport();
+  }
+
+  // ---- Tags ----
+  function selectTag(btn) {
+    document.querySelectorAll('.tag-btn').forEach(b => b.classList.remove('selected'));
+    btn.classList.add('selected');
+    currentTag = btn.dataset.tag;
+  }
+
+  // ---- GPS ----
+  function getGPS() {
+    const el = document.getElementById('gps-display');
+    el.textContent = 'Henter position...';
+    if (!navigator.geolocation) {
+      el.textContent = 'GPS ikke tilgængelig';
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      pos => {
+        const lat = pos.coords.latitude.toFixed(6);
+        const lon = pos.coords.longitude.toFixed(6);
+        currentGPS = { lat, lon, acc: Math.round(pos.coords.accuracy) };
+        el.textContent = `${lat}, ${lon} (±${currentGPS.acc}m)`;
+        showToast('📍 GPS hentet');
+      },
+      err => {
+        el.textContent = 'GPS fejl: ' + err.message;
+        currentGPS = null;
+      },
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
+  }
+
+  // ---- Save ----
+  function saveEntry() {
+    const text = document.getElementById('note-input').value.trim();
+    if (!text) { showToast('⚠️ Skriv noget først!'); return; }
+
+    const now = new Date();
+    const entry = {
+      id: Date.now(),
+      text,
+      tag: currentTag,
+      session: document.getElementById('session-input').value.trim() || 'Unavngiven session',
+      timestamp: now.toISOString(),
+      date: now.toLocaleDateString('da-DK', { day: '2-digit', month: '2-digit', year: 'numeric' }),
+      time: now.toLocaleTimeString('da-DK', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+      gps: currentGPS ? `${currentGPS.lat}, ${currentGPS.lon}` : null
+    };
+
+    entries.unshift(entry);
+    saveEntries();
+    showToast('✅ Notat gemt!');
+    document.getElementById('note-input').value = '';
+    currentGPS = null;
+    document.getElementById('gps-display').textContent = 'Tryk for GPS-koordinater';
+  }
+
+  function clearCompose() {
+    document.getElementById('note-input').value = '';
+    currentGPS = null;
+    document.getElementById('gps-display').textContent = 'Tryk for GPS-koordinater';
+  }
+
+  function saveEntries() {
+    localStorage.setItem('feltnotat_entries', JSON.stringify(entries));
+  }
+
+  // ---- Render Timeline ----
+  function setFilter(btn, filter) {
+    document.querySelectorAll('.filter-chip').forEach(c => c.classList.remove('active'));
+    btn.classList.add('active');
+    currentFilter = filter;
+    renderTimeline();
+  }
+
+  function renderTimeline() {
+    const list = document.getElementById('timeline-list');
+    const filtered = currentFilter === 'Alle' ? entries : entries.filter(e => e.tag === currentFilter);
+
+    document.getElementById('entry-count').textContent = `${filtered.length} noter`;
+
+    if (filtered.length === 0) {
+      list.innerHTML = `<div class="empty-state"><div class="icon">🔬</div><p>${currentFilter === 'Alle' ? 'Ingen noter endnu.<br/>Gå til <strong>Skriv</strong> for at tilføje din første observation.' : 'Ingen noter med dette tag.'}</p></div>`;
+      return;
+    }
+
+    // Group by date
+    const groups = {};
+    filtered.forEach(e => {
+      if (!groups[e.date]) groups[e.date] = [];
+      groups[e.date].push(e);
+    });
+
+    let html = '';
+    for (const [date, items] of Object.entries(groups)) {
+      html += `<div class="date-group-header">${date} — ${items.length} noter</div>`;
+      items.forEach(e => {
+        html += `
+          <div class="entry">
+            <div class="entry-card">
+              <div class="entry-meta">
+                <span class="entry-time">${e.time}</span>
+                <span class="entry-tag">${e.tag}</span>
+                <span class="entry-session">${e.session}</span>
+              </div>
+              <div class="entry-text">${escapeHtml(e.text)}</div>
+              ${e.gps ? `<div class="entry-gps">📍 ${e.gps}</div>` : ''}
+              <div class="entry-actions">
+                <button class="entry-del" onclick="deleteEntry(${e.id})">🗑 Slet</button>
+              </div>
+            </div>
+          </div>`;
+      });
+    }
+
+    list.innerHTML = html;
+  }
+
+  function deleteEntry(id) {
+    if (!confirm('Slet dette notat?')) return;
+    entries = entries.filter(e => e.id !== id);
+    saveEntries();
+    renderTimeline();
+    showToast('🗑 Notat slettet');
+  }
+
+  // ---- Export ----
+  function renderExport() {
+    document.getElementById('stat-count').textContent = entries.length;
+    if (entries.length === 0) {
+      document.getElementById('stat-first').textContent = '—';
+      document.getElementById('stat-last').textContent = '—';
+      document.getElementById('stat-sessions').textContent = '0';
+      document.getElementById('export-preview').textContent = 'Ingen data endnu...';
+      return;
+    }
+    const sorted = [...entries].sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
+    document.getElementById('stat-first').textContent = sorted[0].date + ' ' + sorted[0].time;
+    document.getElementById('stat-last').textContent = sorted[sorted.length-1].date + ' ' + sorted[sorted.length-1].time;
+    const sessions = new Set(entries.map(e => e.session)).size;
+    document.getElementById('stat-sessions').textContent = sessions;
+
+    const preview = sorted.slice(0, 5).map(e =>
+      `[${e.date} ${e.time}] [${e.tag}] ${e.session}\n${e.text}${e.gps ? '\nGPS: ' + e.gps : ''}`
+    ).join('\n---\n');
+    document.getElementById('export-preview').textContent = preview + (entries.length > 5 ? '\n...' : '');
+  }
+
+  function generateTXT() {
+    const sorted = [...entries].sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
+    const lines = ['FELTNOTAT — EKSPORT', '='.repeat(40), ''];
+    sorted.forEach(e => {
+      lines.push(`[${e.date} ${e.time}]`);
+      lines.push(`Session: ${e.session}`);
+      lines.push(`Type: ${e.tag}`);
+      if (e.gps) lines.push(`GPS: ${e.gps}`);
+      lines.push('');
+      lines.push(e.text);
+      lines.push('');
+      lines.push('-'.repeat(40));
+      lines.push('');
+    });
+    return lines.join('\n');
+  }
+
+  function exportTXT() {
+    if (entries.length === 0) { showToast('Ingen noter at eksportere'); return; }
+    download('feltnotat_' + dateStamp() + '.txt', generateTXT(), 'text/plain');
+    showToast('📄 TXT downloadet');
+  }
+
+  function exportCSV() {
+    if (entries.length === 0) { showToast('Ingen noter at eksportere'); return; }
+    const sorted = [...entries].sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
+    const header = 'Dato,Tid,Session,Type,GPS,Tekst';
+    const rows = sorted.map(e =>
+      [e.date, e.time, e.session, e.tag, e.gps || '', e.text.replace(/\n/g, ' ')].map(v => `"${v}"`).join(',')
+    );
+    download('feltnotat_' + dateStamp() + '.csv', [header, ...rows].join('\n'), 'text/csv');
+    showToast('📊 CSV downloadet');
+  }
+
+  function clearAll() {
+    if (!confirm('Er du sikker på at du vil slette ALLE noter? Dette kan ikke fortrydes.')) return;
+    entries = [];
+    saveEntries();
+    renderExport();
+    showToast('🗑 Alle noter slettet');
+  }
+
+  // ---- Utils ----
+  function download(filename, content, mime) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([content], { type: mime }));
+    a.download = filename;
+    a.click();
+  }
+
+  function dateStamp() {
+    return new Date().toISOString().slice(0, 10);
+  }
+
+  function escapeHtml(t) {
+    return t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 2200);
+  }
+
+  // ---- Email Export ----
+  let emailFmt = 'txt';
+
+  function openEmailModal() {
+    if (entries.length === 0) { showToast('Ingen noter at sende'); return; }
+    const modal = document.getElementById('email-modal');
+    modal.style.display = 'flex';
+    // Pre-fill subject with date
+    const today = new Date().toLocaleDateString('da-DK', { day: '2-digit', month: '2-digit', year: 'numeric' });
+    document.getElementById('email-subject').value = `Feltnotat — ${today}`;
+    document.getElementById('email-to').focus();
+  }
+
+  function closeEmailModal() {
+    document.getElementById('email-modal').style.display = 'none';
+  }
+
+  function selectFmt(btn) {
+    document.querySelectorAll('.fmt-btn').forEach(b => {
+      b.style.background = 'var(--tag-bg)';
+      b.style.color = 'var(--text-muted)';
+      b.style.borderColor = 'var(--border)';
+    });
+    btn.style.background = 'var(--accent)';
+    btn.style.color = 'var(--bg)';
+    btn.style.borderColor = 'var(--accent)';
+    emailFmt = btn.dataset.fmt;
+  }
+
+  function sendEmail() {
+    const to = document.getElementById('email-to').value.trim();
+    const subject = encodeURIComponent(document.getElementById('email-subject').value.trim() || 'Feltnotat eksport');
+
+    if (emailFmt === 'txt') {
+      // Embed TXT directly in body
+      const body = encodeURIComponent(generateTXT());
+      // mailto body has a character limit in most clients (~2000 chars), warn if large
+      if (generateTXT().length > 8000) {
+        showToast('⚠️ Mange noter — brug CSV eller download i stedet');
+      }
+      window.location.href = `mailto:${to}?subject=${subject}&body=${body}`;
+    } else {
+      // For CSV: can't attach files via mailto, so put CSV content in body with note
+      const sorted = [...entries].sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
+      const header = 'Dato,Tid,Session,Type,GPS,Tekst';
+      const rows = sorted.map(e =>
+        [e.date, e.time, e.session, e.tag, e.gps || '', e.text.replace(/\n/g, ' ')].map(v => `"${v}"`).join(',')
+      );
+      const csvText = [header, ...rows].join('\n');
+      const body = encodeURIComponent('--- FELTNOTAT CSV EKSPORT ---\n\n' + csvText);
+      window.location.href = `mailto:${to}?subject=${subject}&body=${body}`;
+    }
+
+    closeEmailModal();
+    showToast('✉️ Mail-app åbnes...');
+  }
+
+  // Close modal on backdrop tap
+  document.getElementById('email-modal').addEventListener('click', function(e) {
+    if (e.target === this) closeEmailModal();
+  });
+
+  // Register service worker
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
+</script>
+</body>
+</html>
